@@ -1,0 +1,10 @@
+services:
+  openbb-mcp:
+    build:
+      context: .
+    container_name: openbb-mcp-sandbox
+    env_file:
+      - .env
+    ports:
+      - "${OPENBB_MCP_PORT:-8001}:8001"
+    restart: unless-stopped

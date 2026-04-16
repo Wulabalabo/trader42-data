@@ -1,0 +1,63 @@
+services:
+  aktools:
+    build:
+      context: ./services/aktools
+    image: trader42/aktools:local
+    container_name: trader42-aktools
+    restart: unless-stopped
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/docs').read()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - datahub
+
+  openbb:
+    build:
+      context: ./services/openbb
+    image: trader42/openbb:local
+    container_name: trader42-openbb
+    restart: unless-stopped
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/docs').read()\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    networks:
+      - datahub
+
+  auth-proxy:
+    build:
+      context: ./services/auth-proxy
+    image: trader42/auth-proxy:local
+    container_name: trader42-auth-proxy
+    restart: unless-stopped
+    depends_on:
+      aktools:
+        condition: service_healthy
+      openbb:
+        condition: service_healthy
+    environment:
+      API_TOKEN: ${API_TOKEN}
+      PORT: ${PROXY_PORT:-8088}
+    ports:
+      - "${PROXY_PORT:-8088}:8088"
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8088/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))\""]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks:
+      - datahub
+
+networks:
+  datahub:
+    driver: bridge
